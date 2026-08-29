@@ -1,25 +1,6 @@
-"""
-Small shared wrapper around the Gemini API, used by both AI features:
-- caption_image()   -> photo captioning for alerts
-- summarize_text()  -> daily activity report
-
-Setup:
-    export GOOGLE_API_KEY="AIza..."     (get one free at aistudio.google.com/apikey)
-
-No extra package needed - this uses plain HTTP via `requests`, which
-you already have installed.
-
-Both functions fail soft: if the API key is missing, the network is
-down, or anything else goes wrong, they print a warning and return
-None instead of raising, so a broken AI call never crashes the main
-detection loop.
-"""
-
 import base64
 import os
-
 import requests
-
 import config
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"

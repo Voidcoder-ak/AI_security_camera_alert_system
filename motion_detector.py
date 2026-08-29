@@ -1,8 +1,3 @@
-"""
-Lightweight motion detector using background subtraction.
-Runs on every frame and gatekeeps the heavier YOLO detector.
-"""
-
 import cv2
 import config
 
@@ -17,11 +12,6 @@ class MotionDetector:
         self._kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
         self._frame_count = 0
         self._warmup_frames = 30
-
-        # Persistence check: a single noisy frame (sensor noise, light
-        # flicker) shouldn't count as "motion" on its own. Real motion
-        # (a person walking) shows up across several consecutive frames,
-        # so we require a short streak before reporting True.
         self._consecutive_motion_frames = 0
         self._required_consecutive_frames = getattr(
             config, "REQUIRED_CONSECUTIVE_MOTION_FRAMES", 3

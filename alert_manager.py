@@ -1,11 +1,3 @@
-"""
-Handles everything that happens *after* an object of interest is detected:
-- reserving/checking the alert cooldown
-- saving a burst of still frames + a short before/after video clip
-- logging the event to SQLite
-- sending a Telegram and/or email alert (using a representative still)
-"""
-
 import os
 import time
 import sqlite3
@@ -26,7 +18,6 @@ class AlertManager:
         self._last_alert_time = 0
         self._init_db()
 
-    # ---------- Database ----------
     def _init_db(self):
         conn = sqlite3.connect(config.DB_PATH)
         conn.execute("""
@@ -60,13 +51,7 @@ class AlertManager:
         conn.commit()
         conn.close()
 
-    # ---------- Cooldown gate ----------
     def start_capture(self):
-        """
-        Call the instant YOLO confirms a detection. Returns True if we're
-        clear of the cooldown (and reserves the slot), False if we should
-        ignore this detection because we alerted too recently.
-        """
         now = time.time()
         if now - self._last_alert_time < config.ALERT_COOLDOWN_SECONDS:
             return False
@@ -74,11 +59,9 @@ class AlertManager:
         return True
 
     def seconds_until_ready(self):
-        """How many seconds remain in the current cooldown (0 if ready now)."""
         remaining = config.ALERT_COOLDOWN_SECONDS - (time.time() - self._last_alert_time)
         return max(0.0, remaining)
 
-    # ---------- Main entry point (called once post-trigger window closes) ----------
     def finalize_capture(self, trigger_time, pre_frames, post_frames, detections):
         all_frames = pre_frames + post_frames
         if not all_frames or not detections:
@@ -97,7 +80,6 @@ class AlertManager:
 
         cover_image = burst_paths[len(burst_paths) // 2] if burst_paths else None
 
-        # --- AI captioning ---
         caption = None
         if config.AI_CAPTION_ENABLED and cover_image:
             caption = caption_image(cover_image, detections)
@@ -105,14 +87,14 @@ class AlertManager:
         self._log_event(timestamp_str, top["label"], top["confidence"],
                          cover_image or "", clip_path, caption)
 
-        message = f"🚨 Security Alert!\nDetected: {labels_summary}\nTime: {timestamp_str}"
+        message = f"Security Alert!\nDetected: {labels_summary}\nTime: {timestamp_str}"
 
         face_notes = []
         for d in detections:
             if d.get("face_status") == "known":
-                face_notes.append(f"✅ Recognized: {d.get('face_name')}")
+                face_notes.append(f"Recognized: {d.get('face_name')}")
             elif d.get("face_status") == "unknown":
-                face_notes.append("⚠️ UNKNOWN PERSON — not recognized")
+                face_notes.append("UNKNOWN PERSON — not recognized")
         if face_notes:
             message += "\n" + "\n".join(dict.fromkeys(face_notes))
 
@@ -124,7 +106,6 @@ class AlertManager:
         if config.EMAIL_ENABLED and cover_image:
             self._send_email(message, cover_image)
 
-    # ---------- Burst stills ----------
     def _save_burst(self, all_frames, event_name):
         n = len(all_frames)
         max_frames = config.BURST_MAX_FRAMES
@@ -142,7 +123,6 @@ class AlertManager:
             paths.append(path)
         return paths
 
-    # ---------- Before/after video clip ----------
     def _save_clip(self, all_frames, event_name):
         path = os.path.join(config.CLIP_DIR, f"{event_name}.mp4")
 
@@ -159,7 +139,6 @@ class AlertManager:
         writer.release()
         return path
 
-    # ---------- Telegram ----------
     def _send_telegram(self, message, snapshot_path):
         try:
             url = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendPhoto"
@@ -173,7 +152,6 @@ class AlertManager:
         except Exception as e:
             print(f"[WARN] Telegram alert failed: {e}")
 
-    # ---------- Email ----------
     def _send_email(self, message, snapshot_path):
         try:
             msg = EmailMessage()

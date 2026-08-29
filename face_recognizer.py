@@ -1,24 +1,7 @@
-"""
-Lightweight known-vs-unknown face recognition using OpenCV's built-in
-LBPH recognizer (part of opencv-contrib-python — no dlib/face_recognition
-install or compilation needed).
-
-Setup:
-  1. Create a folder per known person under KNOWN_FACES_DIR, e.g.:
-       known_faces/akshat/1.jpg
-       known_faces/akshat/2.jpg
-       known_faces/mom/1.jpg
-     (2-5 clear, front-facing photos per person work well; more = better)
-  2. Set FACE_RECOGNITION_ENABLED = True in config.py.
-  3. On startup, the recognizer trains itself from these images (takes
-     under a second for a handful of photos).
-"""
-
 import os
 import cv2
 import numpy as np
 import config
-
 
 class FaceRecognizer:
     def __init__(self):
@@ -79,13 +62,6 @@ class FaceRecognizer:
               f"across {len(self._label_map)} known people: {list(self._label_map.values())}")
 
     def identify(self, frame, person_box):
-        """
-        Given the full frame and a person's YOLO box (x1, y1, x2, y2),
-        crop to that region, look for a face, and return one of:
-          ("known", "<name>")   - matched a known person
-          ("unknown", None)     - a face was found but didn't match anyone
-          (None, None)          - no face could be found in the box at all
-        """
         if not self.enabled or not self._trained:
             return None, None
 

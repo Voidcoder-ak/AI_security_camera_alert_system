@@ -1,39 +1,17 @@
-"""
-Real-Time Security Camera Motion & Object Alert System
---------------------------------------------------------
-Pipeline:
-  1. Read frames from the camera; keep a rolling ~1s buffer of recent
-     frames so we always have "before" footage on hand.
-  2. Run cheap motion detection (background subtraction) on every frame.
-  3. Only when motion is found, run YOLOv8n object detection every
-     few frames (keeps CPU usage manageable).
-  4. On a confirmed detection (and if we're clear of cooldown), start
-     a capture: combine the pre-trigger buffer with ~1s of post-trigger
-     frames, then save a burst of stills + a short mp4 clip, log it,
-     and send an alert.
-
-Run with:  python main.py
-Quit with: press 'q' in the video window (or Ctrl+C in the terminal
-           if running headless).
-"""
-
 import cv2
 import time
 import threading
 from collections import deque
-
 import config
 from motion_detector import MotionDetector
 from object_detector import ObjectDetector
 from face_recognizer import FaceRecognizer
 from alert_manager import AlertManager
 
-
 def resize_frame(frame, width):
     h, w = frame.shape[:2]
     scale = width / w
     return cv2.resize(frame, (width, int(h * scale)))
-
 
 def draw_overlays(frame, motion_boxes, detections, capturing, seconds_left):
     for (x, y, w, h) in motion_boxes:
@@ -55,8 +33,6 @@ def draw_overlays(frame, motion_boxes, detections, capturing, seconds_left):
         cv2.putText(frame, label, (x1, max(y1 - 10, 0)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
 
-    # Feedback so it's obvious on-screen when a capture is happening,
-    # and how long until the system is ready to alert again.
     if capturing:
         cv2.putText(frame, "CAPTURING...", (10, 50),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
@@ -65,7 +41,6 @@ def draw_overlays(frame, motion_boxes, detections, capturing, seconds_left):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 165, 255), 2)
 
     return frame
-
 
 def main():
     cap = cv2.VideoCapture(config.CAMERA_SOURCE)
@@ -78,10 +53,7 @@ def main():
     face_recognizer = FaceRecognizer()
     alert_manager = AlertManager()
 
-    # Rolling pre-trigger buffer: list of (timestamp, frame).
     frame_buffer = deque()
-
-    # When set, we're mid-capture: {"trigger_time", "pre_frames", "post_frames", "detections"}
     pending_capture = None
 
     motion_frame_counter = 0
@@ -100,7 +72,6 @@ def main():
             frame = resize_frame(frame, config.FRAME_WIDTH)
             now = time.time()
 
-            # --- maintain rolling pre-trigger buffer ---
             frame_buffer.append((now, frame.copy()))
             while frame_buffer and now - frame_buffer[0][0] > config.PRE_TRIGGER_SECONDS:
                 frame_buffer.popleft()
@@ -113,7 +84,6 @@ def main():
                 if motion_frame_counter % config.DETECT_EVERY_N_MOTION_FRAMES == 0:
                     detections = object_detector.detect(frame)
 
-                    # For any detected person, check known vs unknown face.
                     for det in detections:
                         if det["label"] == "person":
                             status, name = face_recognizer.identify(frame, det["box"])
@@ -131,7 +101,6 @@ def main():
             else:
                 motion_frame_counter = 0
 
-            # --- collect post-trigger frames without blocking the loop ---
             if pending_capture is not None:
                 pending_capture["post_frames"].append((now, frame.copy()))
                 if now - pending_capture["trigger_time"] >= config.POST_TRIGGER_SECONDS:

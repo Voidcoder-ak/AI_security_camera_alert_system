@@ -1,17 +1,9 @@
-"""
-Minimal sanity tests for AlertManager's cooldown and burst-sampling logic.
-Run with: python -m pytest test_alert_manager.py -v
-(or just: python test_alert_manager.py)
-"""
-
 import os
 import time
 import tempfile
 import unittest
-
 import config
 from alert_manager import AlertManager
-
 
 class TestCooldown(unittest.TestCase):
     def setUp(self):
@@ -53,8 +45,6 @@ class TestBurstSampling(unittest.TestCase):
 
     def _fake_frames(self, n):
         import numpy as np
-        # Small solid-color frames are enough; we're testing selection
-        # logic, not image content.
         return [(float(i), np.ones((10, 10, 3), dtype="uint8")) for i in range(n)]
 
     def test_burst_respects_max_frame_count(self):
