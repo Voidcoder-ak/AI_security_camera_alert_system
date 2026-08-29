@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+venv/
+env/
+*.egg-info/
+*.pt
+snapshots/*
+!snapshots/.gitkeep
+clips/*
+!clips/.gitkeep
+logs/*.db
+.DS_Store
+known_faces/*
+!known_faces/.gitkeep
